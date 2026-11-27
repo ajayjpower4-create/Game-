@@ -102,8 +102,8 @@
   const defOfficer = () => ({
     rank: 'Officer', name: 'J. Ramirez', badge: '4127', unit: '2A-14', division: 'Patrol',
     agency: 'Port Calder Police Department', abbr: 'PCPD', city: 'Port Calder', county: 'Calder County', state: 'CA',
-    address: '1100 Harbor Way, Port Calder', phone: '(555) 010-4400', ori: 'XX9990000',
-    court: 'Calder County Superior Court — Traffic Division', courtAddr: '200 Civic Center Plaza, Port Calder',
+    address: '1100 Harbor Way', phone: '(555) 010-4400', ori: 'XX9990000',
+    court: '', courtAddr: '',
     surcharge: 20, courtFee: 45, fixFee: 25
   });
   const blankPerson = () => ({ role: '', last: '', first: '', middle: '', dob: '', sex: '', race: '', height: '', weight: '', hair: '', eyes: '',
@@ -158,6 +158,15 @@
     out.citation.charges = (out.citation.charges || []).filter(r => BY.has(r.id));
     out.arrest.charges = (out.arrest.charges || []).filter(r => BY.has(r.id));
     if (!['incident', 'citation', 'arrest', 'forms', 'setup'].includes(out.view)) out.view = 'incident';
+    const of = out.officer;
+    if (of.court === 'Calder County Superior Court — Traffic Division') of.court = '';
+    if (of.courtAddr === '200 Civic Center Plaza, Port Calder') of.courtAddr = '';
+    if (of.address === '1100 Harbor Way, Port Calder') of.address = '1100 Harbor Way';
+    if (s.example) {
+      for (const f of [out.incident, out.citation, out.arrest]) if (f.city === 'Port Calder') f.city = '';
+      for (const x of [out.citation.d, out.arrest.p]) if (x.city === 'Port Calder') x.city = of.city;
+      for (const x of out.incident.persons) if (x.address) x.address = x.address.replace(/, Port Calder$/, '');
+    }
     return out;
   }
   let saveT;
@@ -178,10 +187,10 @@
   function exampleCase() {
     const d = today();
     const pruitt = { last: 'PRUITT', first: 'DALTON', middle: 'RAY', dob: yearsAgo(34, '03-22'), sex: 'M', race: 'W', height: `5'11"`, weight: '190', hair: 'BRO', eyes: 'BLU',
-      address: '1187 Canal St Apt 4', phone: '(555) 010-7731', dl: 'D4471902', dlState: 'CA' };
+      address: '1187 Canal St Apt 4', phone: '(555) 010-7731', dl: 'D4471902', dlState: O().state || 'CA' };
     const incident = merge(blankIncident(), {
       caseNo: `${yy()}-004817`, reportType: 'Original', dateReported: d, timeReported: '23:58', dateOccurred: d, timeOccurred: '23:14',
-      beat: 'Beat 2 — Harbor District', shift: 'Graveyard watch (2200–0800)', address: '4400 block of Harbor Blvd', city: 'Port Calder', state: 'CA',
+      beat: 'Beat 2 — Harbor District', shift: 'Graveyard watch (2200–0800)', address: '4400 block of Harbor Blvd', city: '', state: '',
       locType: 'Street / highway', weather: 'Clear', lighting: 'Dark — street lights', incidentType: 'DUI / impaired driver',
       callSource: 'Officer initiated (on-view)', priority: 'Priority 2 — Urgent', disposition: 'Arrest made', status: 'Cleared by arrest',
       weapon: 'None', substance: 'Alcohol and drugs', dv: 'No', gang: 'No',
@@ -189,10 +198,10 @@
       persons: [
         { ...blankPerson(), ...pruitt, role: 'Arrestee', statement: 'Verbal' },
         { ...blankPerson(), role: 'Witness', last: 'VEGA', first: 'MARISOL', middle: 'A', dob: yearsAgo(37, '09-04'), sex: 'F', race: 'H', height: `5'4"`, weight: '135',
-          hair: 'BLK', eyes: 'BRO', address: '72 Lantern Ct, Port Calder', phone: '(555) 010-2286', statement: 'Written' }
+          hair: 'BLK', eyes: 'BRO', address: '72 Lantern Ct', phone: '(555) 010-2286', statement: 'Written' }
       ],
       vehicles: [{ ...blankVehicle(), role: 'Suspect vehicle', year: '2014', make: 'Chevrolet', model: 'Silverado 1500', color: 'GRY', body: 'Pickup truck',
-        plate: '8KPL442', plateState: 'CA', vin: '1GCVKREC5EZ104472', damage: 'None', disp: 'Impounded — 30 day', tow: 'Harborside Towing' }],
+        plate: '8KPL442', plateState: O().state || 'CA', vin: '1GCVKREC5EZ104472', damage: 'None', disp: 'Impounded — 30 day', tow: 'Harborside Towing' }],
       property: [
         { desc: 'Plastic baggie, white crystalline substance (approx 1.2 g gross)', cat: 'Narcotics', status: 'Evidence', qty: '1', value: '', serial: '', tag: 'E26-11873', stored: 'Narcotics vault' },
         { desc: 'Glass smoking pipe with burnt residue', cat: 'Drug paraphernalia', status: 'Evidence', qty: '1', value: '', serial: '', tag: 'E26-11874', stored: 'Property room' },
@@ -213,9 +222,9 @@ PRUITT was arrested without incident and transported to Central Jail. The truck 
       approval: 'Pending supervisor review', supervisor: 'Sgt. L. Okafor', supervisorBadge: '2215'
     });
     const citation = merge(blankCitation(), {
-      citeNo: 'T4471209', type: 'Traffic', date: d, time: '23:14', address: 'Harbor Blvd at Pier Ave', city: 'Port Calder', dir: 'NB', beat: 'Beat 2 — Harbor District',
-      d: { ...blankDriver(), ...pruitt, city: 'Port Calder', state: 'CA', dlClass: 'C — Passenger vehicle' },
-      v: { plate: '8KPL442', plateState: 'CA', year: '2014', make: 'Chevrolet', model: 'Silverado 1500', color: 'GRY', body: 'Pickup truck', vin: '1GCVKREC5EZ104472',
+      citeNo: 'T4471209', type: 'Traffic', date: d, time: '23:14', address: 'Harbor Blvd at Pier Ave', city: '', dir: 'NB', beat: 'Beat 2 — Harbor District',
+      d: { ...blankDriver(), ...pruitt, city: O().city, state: O().state, dlClass: 'C — Passenger vehicle' },
+      v: { plate: '8KPL442', plateState: O().state || 'CA', year: '2014', make: 'Chevrolet', model: 'Silverado 1500', color: 'GRY', body: 'Pickup truck', vin: '1GCVKREC5EZ104472',
         owner: 'Same as driver', ownerName: '', commercial: 'No', hazmat: 'No' },
       speed: { approx: '58', posted: '35', method: 'Lidar', device: 'LT-207' }, cond: { road: 'Dry', traffic: 'Light', weather: 'Clear', lighting: 'Dark — street lights' },
       charges: [
@@ -228,9 +237,9 @@ PRUITT was arrested without incident and transported to Central Jail. The truck 
       notes: 'Violations observed before the DUI investigation. Driver booked; see arrest report under the same case number.'
     });
     const arrest = merge(blankArrest(), {
-      bookNo: `B${yy()}-31877`, caseNo: incident.caseNo, date: d, time: '23:52', address: '4400 block of Harbor Blvd', city: 'Port Calder', type: 'Probable cause arrest',
+      bookNo: `B${yy()}-31877`, caseNo: incident.caseNo, date: d, time: '23:52', address: '4400 block of Harbor Blvd', city: '', type: 'Probable cause arrest',
       beat: 'Beat 2 — Harbor District',
-      p: { ...blankArrest().p, ...pruitt, city: 'Port Calder', state: 'CA', aka: '', build: 'Medium', complexion: 'Fair', facial: 'Goatee',
+      p: { ...blankArrest().p, ...pruitt, city: O().city, state: O().state, aka: '', build: 'Medium', complexion: 'Fair', facial: 'Goatee',
         smt: 'Tattoo — anchor, right forearm', pob: 'Bakersfield, CA', occupation: 'Warehouse associate', employer: 'Seaport Logistics', gang: 'None known' },
       charges: [
         findId('arrest', 'DUI — combined alcohol and drugs'),
@@ -261,6 +270,9 @@ At 0021 hours I advised PRUITT of his Miranda rights. He said he understood them
   const O = () => S.officer;
   const officerShort = () => `${RANK_ABBR[O().rank] || ''} ${O().name || ''}`.trim();
   const officerLine = () => `${officerShort()}${O().badge ? ' #' + O().badge : ''}`;
+  const courtName = () => O().court || `${O().county || O().city || 'County'} Superior Court — Traffic Division`;
+  const courtAddress = () => O().courtAddr || ['Civic Center Plaza', O().city, O().state].filter(Boolean).join(', ');
+  const agencyAddress = () => [O().address, O().city, O().state].filter(Boolean).join(', ');
   const formNo = kind => `${O().abbr || 'PD'} Form ${({ incident: 'IR-101', citation: 'TC-200', arrest: 'AR-300', packet: 'CP-000' })[kind]} (Rev. 06/26)`;
 
   /* ------------------------------------------------------------ field builders */
@@ -296,8 +308,8 @@ At 0021 hours I advised PRUITT of his Miranda rights. He said he understood them
       `<div class="doc-meta"><span>${numLab} <b id="docNum">${esc(num)}</b></span><span id="savedAt" class="saved">${storageOK ? 'Autosaves in this browser' : ''}</span></div></div>` +
       `<div class="doc-actions">${btn('example', 'Load example')}${btn('clear', 'Clear form', { cls: 'warn', data: { form: kind } })}${btn('generate', 'Create formal form →', { cls: 'pri', data: { doc: kind } })}</div></div>` + banner();
   }
-  const banner = () => (S.example ? `<div class="banner"><p><b>Example case loaded.</b> All three forms hold one sample DUI stop so you can see every box filled in. Edit anything, or start over with blank forms.</p>` +
-    `${btn('clearAll', 'Start blank', { cls: 'pri sm' })}${btn('dismissBanner', 'Keep example', { cls: 'sm ghost' })}</div>` : '');
+  const banner = () => (S.example ? `<div class="banner"><p><b>Example case loaded.</b> All three forms hold one sample DUI stop so you can see every box filled in. Edit anything, or start over with blank forms. The department name, city and court on every form come from <b>Officer setup</b>.</p>` +
+    `${btn('goto', 'Change department', { cls: 'sm', data: { view: 'setup', path: 'officer.agency' } })}${btn('clearAll', 'Start blank', { cls: 'pri sm' })}${btn('dismissBanner', 'Keep example', { cls: 'sm ghost' })}</div>` : '');
   const narrTools = target => `<label class="fld"><span>Insert a standard phrase at the cursor</span><select data-phrase="${target}" id="ph-${target}">` +
     `<option value="">— Choose a phrase —</option>${L.phrases.map((x, i) => `<option value="${i}">${esc(x)}</option>`).join('')}</select></label>`;
 
@@ -436,7 +448,7 @@ At 0021 hours I advised PRUITT of his Miranda rights. He said he understood them
       )) +
       sec(5, 'Violations', `<div id="chargeList">${citeChargesHTML()}</div>`, btn('openpanel', '+ Add violation', { cls: 'pri sm' }), 'sec-citation-5') +
       sec(6, 'Court & appearance', grid(
-        inp(p('court'), 'Court', { span: 2, ph: O().court }), inp(p('courtAddr'), 'Court address', { span: 2, ph: O().courtAddr }),
+        inp(p('court'), 'Court', { span: 2, ph: courtName() }), inp(p('courtAddr'), 'Court address', { span: 2, ph: courtAddress() }),
         inp(p('appearDate'), 'Appear on or before', { type: 'date', req: true }), inp(p('appearTime'), 'Time', { type: 'time' }),
         sel(p('pay'), 'Payment', L.payMethods), sel(p('sign'), 'Violator signature', L.violatorSign, { req: true })
       ), '', 'sec-citation-6') +
@@ -612,11 +624,13 @@ At 0021 hours I advised PRUITT of his Miranda rights. He said he understood them
   function viewSetup() {
     const p = k => `officer.${k}`;
     return `<div class="doc-h"><div><div class="eyebrow">Configuration</div><h1>Officer setup</h1><div class="doc-meta"><span>Prints on every form you create</span><span id="savedAt" class="saved"></span></div></div></div><div class="stack">` +
-      sec(1, 'Officer', grid(sel(p('rank'), 'Rank', L.ranks), inp(p('name'), 'Name as signed', { req: true, ph: 'J. Ramirez' }), inp(p('badge'), 'Badge #', { mono: true, req: true }),
-        inp(p('unit'), 'Unit / call sign', { mono: true }), sel(p('division'), 'Division', L.divisions)), '', 'sec-setup-1') +
-      sec(2, 'Agency', grid(inp(p('agency'), 'Agency name', { span: 2, req: true }), inp(p('abbr'), 'Abbreviation', { mono: true, max: 8 }), inp(p('ori'), 'ORI number', { mono: true, max: 9 }),
-        inp(p('city'), 'City'), inp(p('county'), 'County'), sel(p('state'), 'State', L.states), inp(p('address'), 'Agency address', { span: 2 }), inp(p('phone'), 'Agency phone', { type: 'tel' }))) +
-      sec(3, 'Court & citation fees', grid(inp(p('court'), 'Default court', { span: 2 }), inp(p('courtAddr'), 'Court address', { span: 2 }),
+      sec(1, 'Department', `<p class="hint">This prints at the top of every form, on the seal, and in the city boxes you leave blank. Change it here and every form updates, including ones already filled in.</p>` +
+        grid(inp(p('agency'), 'Department name', { span: 2, req: true, ph: 'Springfield Police Department' }), inp(p('abbr'), 'Abbreviation', { mono: true, max: 8, ph: 'SPD' }),
+        inp(p('city'), 'City'), inp(p('county'), 'County'), sel(p('state'), 'State', L.states), inp(p('address'), 'Street address', { span: 2 }), inp(p('phone'), 'Phone', { type: 'tel' }),
+        inp(p('ori'), 'ORI number', { mono: true, max: 9 })), '', 'sec-setup-1') +
+      sec(2, 'Officer', grid(sel(p('rank'), 'Rank', L.ranks), inp(p('name'), 'Name as signed', { req: true, ph: 'J. Ramirez' }), inp(p('badge'), 'Badge #', { mono: true, req: true }),
+        inp(p('unit'), 'Unit / call sign', { mono: true }), sel(p('division'), 'Division', L.divisions)), '', 'sec-setup-2') +
+      sec(3, 'Court & citation fees', `<p class="hint">Leave the court blank to use your county's superior court.</p>` + grid(inp(p('court'), 'Default court', { span: 2, ph: courtName() }), inp(p('courtAddr'), 'Court address', { span: 2, ph: courtAddress() }),
         inp(p('surcharge'), 'State surcharge (%)', { type: 'number', min: 0, mode: 'decimal' }), inp(p('courtFee'), 'Court & processing fee ($)', { type: 'number', min: 0, mode: 'decimal' }),
         inp(p('fixFee'), 'Proof-of-correction fee ($)', { type: 'number', min: 0, mode: 'decimal' }))) +
       sec(4, 'Saved data', `<p class="hint">Everything you type is kept in this browser on this device. Nobody else sees it, and clearing your browser data erases it.</p>` +
@@ -781,7 +795,7 @@ At 0021 hours I advised PRUITT of his Miranda rights. He said he understood them
   const sig = (val, lab) => `<div><div class="sig-v">${val || '&nbsp;'}</div><div class="sig-l">${lab}${String(val).includes('class="es"') ? ` · e-signed ${generated()}` : ''}</div></div>`;
   function pHead(title, sub, numLab, num, withBarcode) {
     return `<header class="ph"><div class="ph-seal">${seal()}</div><div class="ph-ag"><div class="ph-state">State of ${v(stateName(O().state))}${O().county ? ' · ' + v(O().county) : ''}</div>` +
-      `<div class="ph-name">${v(O().agency)}</div><div class="ph-addr">${v(O().address)}${O().phone ? ' · ' + v(O().phone) : ''}</div><div class="ph-ori">ORI ${v(O().ori)} · ${v(O().division)} Division</div></div>` +
+      `<div class="ph-name">${v(O().agency)}</div><div class="ph-addr">${v(agencyAddress())}${O().phone ? ' · ' + v(O().phone) : ''}</div><div class="ph-ori">ORI ${v(O().ori)} · ${v(O().division)} Division</div></div>` +
       `<div class="ph-form"><div class="ph-title">${title}</div><div class="ph-sub">${sub}</div><div class="ph-num"><i>${numLab}</i><b>${v(num) || '—'}</b></div>` +
       `${withBarcode && num ? `<div class="ph-bc">${barcode(num)}</div>` : ''}</div></header>`;
   }
@@ -861,7 +875,7 @@ At 0021 hours I advised PRUITT of his Miranda rights. He said he understood them
       `<div><span>Court &amp; processing fee</span><b>${money(t.court)}</b></div><div class="grand"><span>Total due</span><b>${money(t.total)}</b></div></div>` +
       (t.fix ? `<div class="ptext" style="border-top:1px solid #1b1b1b;margin-top:8px"><strong>Correctable violation${t.fix > 1 ? 's' : ''}:</strong> ${t.fix} of the violations above may be dismissed if you show proof of correction, signed by an authorized officer, to the court by the appearance date and pay a ${money(O().fixFee)} fee for each.</div>` : '') +
       bar('Appearance') +
-      pg(cell('Court', v(C.court || O().court), 6), cell('Court address', v(C.courtAddr || O().courtAddr), 6),
+      pg(cell('Court', v(C.court || courtName()), 6), cell('Court address', v(C.courtAddr || courtAddress()), 6),
         cell('Appear on or before', v(fmtDate(C.appearDate)), 3, 'tag'), cell('Time', v(fmtTime(C.appearTime)), 2), cell('Payment', v(C.pay), 3), cell('Amount due', v(money(t.total)), 4, 'tag')) +
       `<div class="ptext"><strong>Without admitting guilt, I promise to appear at the time and place indicated above.</strong> If you do not appear or pay by the date shown, a warrant may be issued for your arrest, your driving privilege may be suspended, and a civil assessment may be added.</div>` +
       `<div class="psig" style="--n:2">${sig(signed ? esign(fullName(d)) : C.sign ? `<small class="pend">[ ${v(C.sign)} ]</small>` : '', 'Signature of violator')}${sig(v(fmtDate(C.date)), 'Date')}</div>` +
@@ -956,6 +970,8 @@ At 0021 hours I advised PRUITT of his Miranda rights. He said he understood them
       `<div class="doc-actions">${btn('copytext', 'Copy as text', { cls: 'pri' })}${d !== 'packet' ? btn('nav', '← Edit this form', { data: { view: d } }) : ''}</div></div>` +
       `<div class="creator-bar"><div class="seg" role="group" aria-label="Document">${DOCS.map(([k, l]) => `<button type="button" data-act="doc" data-doc="${k}" aria-pressed="${k === d}">${l}</button>`).join('')}</div>` +
       (showCopy ? `<label class="fld inline"><span>Citation copy</span><select id="f-creator-copy" data-b="creator.copy">${['Court copy', 'Violator copy', 'Agency copy'].map(c => `<option${c === S.creator.copy ? ' selected' : ''}>${c}</option>`).join('')}</select></label>` : '') +
+      `<p class="dept">Department on these forms: <b>${esc(O().agency || '—')}</b>${O().city ? ` · ${esc(O().city)}${O().state ? ', ' + esc(O().state) : ''}` : ''}` +
+      `${btn('goto', 'Change department', { cls: 'sm', data: { view: 'setup', path: 'officer.agency' } })}</p>` +
       `</div>${noticeHTML(d)}<div class="sheets" id="sheets">${papers(d)}</div>`;
   }
   function fitPapers() {
@@ -1010,7 +1026,7 @@ At 0021 hours I advised PRUITT of his Miranda rights. He said he understood them
     t.sec('Violations');
     tt.lines.forEach((l, i) => t.p(`${String(i + 1).padStart(2)}. ${l.c.code.padEnd(11)} ${l.c.title}${l.o[2] > 1 ? ` (${l.o[1]} offense)` : ''}${l.c.fix ? ' [correctable]' : ''}`.padEnd(60) + money(l.fine).padStart(12)));
     t.blank(); t.f('Base fines', money(tt.base)); t.f(`State surcharge ${+O().surcharge || 0}%`, money(tt.sur)); t.f('Court & processing fee', money(tt.court)); t.f('TOTAL DUE', money(tt.total));
-    t.sec('Appearance'); t.f('Court', C.court || O().court); t.f('Address', C.courtAddr || O().courtAddr); t.f('Appear on or before', `${fmtDate(C.appearDate)} ${fmtTime(C.appearTime)}`); t.f('Payment', C.pay);
+    t.sec('Appearance'); t.f('Court', C.court || courtName()); t.f('Address', C.courtAddr || courtAddress()); t.f('Appear on or before', `${fmtDate(C.appearDate)} ${fmtTime(C.appearTime)}`); t.f('Payment', C.pay);
     t.blank(); t.p('WITHOUT ADMITTING GUILT, I PROMISE TO APPEAR AT THE TIME AND PLACE INDICATED ABOVE.'); t.f('Violator', C.sign); t.f('Issuing officer', `/s/ ${officerShort()} #${O().badge} · Unit ${O().unit}`);
     if (C.notes && S.creator.copy !== 'Violator copy') { t.sec('Officer notes'); t.p(C.notes); }
   }
@@ -1121,10 +1137,25 @@ At 0021 hours I advised PRUITT of his Miranda rights. He said he understood them
     }
     if (/\.(caseNo|citeNo|bookNo)$/.test(p) && p.split('.').length === 2) { const n = $('#docNum'); if (n) n.textContent = el.value; }
   }
+  // While the example case is loaded, a new department city or state carries over to the
+  // example people and vehicles, so the sample paperwork matches the department.
+  function carryOver(field, from, to) {
+    if (!S.example || !from || !to || from === to) return;
+    const fix = (o, k) => { if (o && o[k] === from) o[k] = to; };
+    const I = S.incident, C = S.citation, A = S.arrest;
+    if (field === 'city') { for (const o of [I, C, A, C.d, A.p]) fix(o, 'city'); return; }
+    for (const o of [I, C.d, A.p]) fix(o, 'state');
+    for (const o of [...I.persons, C.d, A.p]) fix(o, 'dlState');
+    for (const o of [...I.vehicles, C.v]) fix(o, 'plateState');
+  }
+  let cityBefore = null;
+  document.addEventListener('focusin', e => { if (e.target.id === 'f-officer-city') cityBefore = S.officer.city; });
   function handleField(e) {
     const el = e.target;
     const p = el.dataset && el.dataset.b; if (!p) return;
     const val = el.type === 'checkbox' ? el.checked : el.value;
+    if (e.type === 'change' && p === 'officer.city') { carryOver('city', cityBefore, val); cityBefore = val; save(); return; }
+    if (p === 'officer.state' && get(S, p) !== val) carryOver('state', get(S, p), val);
     if (e.type === 'change' && el.type !== 'checkbox' && el.tagName !== 'SELECT' && !/\.count$/.test(p)) return;
     if (e.type === 'change' && get(S, p) === val && !/\.count$/.test(p)) return;
     setp(S, p, val);
