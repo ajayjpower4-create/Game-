@@ -713,6 +713,12 @@ form[data-form="wizard"] { display: flex; flex-direction: column; gap: 16px; }
 .seg-opt.seg-perfect.on { background: var(--g-a); }
 .seg-opt.seg-bad.on, .seg-opt.seg-terrible.on { background: var(--g-e); }
 .auto-table td { font-variant-numeric: tabular-nums; }
+.auto-sub { font: 600 13px var(--ui); color: var(--ink-2); margin-block: 14px 4px; }
+.auto-counts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.auto-counts .count-field { flex: 0 1 118px; }
+.auto-counts .count-field input { text-align: center; font-variant-numeric: tabular-nums; }
+.count-line { font-size: 13.5px; color: var(--ink-2); margin-block: 8px 4px; max-width: 70ch; }
+.count-line.bad { color: var(--danger); }
 .auto-item { display: flex; align-items: flex-start; gap: 10px; }
 .auto-item .kic { width: 20px; height: 20px; margin-top: 2px; }
 .auto-item-text { display: flex; flex-direction: column; min-width: 0; }

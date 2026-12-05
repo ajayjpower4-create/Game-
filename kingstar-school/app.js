@@ -174,16 +174,16 @@
     { key: 'practice', label: 'Practice' },
   ];
   const CAT_LABEL = { minor: 'Minor', major: 'Major', practice: 'Practice' };
-  const DEFAULT_WEIGHTS = { minor: 60, major: 50, practice: 0 };
+  const DEFAULT_WEIGHTS = { minor: 70, major: 30, practice: 0 };
   const MPS = [1, 2, 3, 4];
   const MP_WEIGHT = 25;
   // The school's scale. A score right on a line gets the higher grade.
   const SCALE = [
-    { l: 'A', min: 89, text: '89 and higher' },
-    { l: 'B', min: 75, text: '75 to 89' },
-    { l: 'C', min: 65, text: '65 to 75' },
-    { l: 'D', min: 55, text: '55 to 65' },
-    { l: 'E', min: -Infinity, text: '55 and below' },
+    { l: 'A', min: 90, text: '90 to 100' },
+    { l: 'B', min: 80, text: '80 to 90' },
+    { l: 'C', min: 70, text: '70 to 80' },
+    { l: 'D', min: 60, text: '60 to 70' },
+    { l: 'E', min: -Infinity, text: 'Below 60' },
   ];
 
   function letterFor(pct) {
@@ -758,6 +758,7 @@
       loginError: '',
       studentTeacherId: null,
       studentQ: '',
+      autoCounts: null,
       myScore: '',
       myScoreError: '',
       settings: null,
@@ -788,6 +789,7 @@
     }
     S.ui.myScore = '';
     S.ui.myScoreError = '';
+    S.ui.autoCounts = null;
     if (route.name === 'settings') initSettings(route.courseId);
     S.route = route;
     closePop();
@@ -2153,6 +2155,82 @@
     return { tiers: { ...(a.tiers || {}) } };
   }
 
+  // The kinds of kids, best first, for the "how many" boxes.
+  const TIER_ORDER = ['perfect', 'good', 'normal', 'terrible'];
+  const tierLabel = (k) => TIERS.find((t) => t.key === k).label;
+
+  function shuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+
+  function tierCounts(roster, tiers) {
+    const out = { perfect: 0, good: 0, normal: 0, terrible: 0 };
+    for (const s of roster) out[tiers[s.id] || 'normal'] += 1;
+    return out;
+  }
+
+  // Reads the typed "how many" numbers. Kids left over become Normal.
+  function readCounts(draft, size) {
+    const want = {};
+    for (const k of TIER_ORDER) {
+      const raw = String(draft[k] ?? '').trim();
+      const n = raw === '' ? 0 : Number(raw);
+      if (!Number.isInteger(n) || n < 0) return { error: 'Type whole numbers that are 0 or more.' };
+      want[k] = n;
+    }
+    const total = TIER_ORDER.reduce((sum, k) => sum + want[k], 0);
+    if (total > size) {
+      return { error: `That adds up to ${plural(total, 'kid')}, but this class only has ${plural(size, 'kid')}.` };
+    }
+    want.normal += size - total;
+    return { want, total, left: size - total };
+  }
+
+  // Puts kids into kinds so the numbers match. Kids already in a kind stay
+  // there when they can, and the rest are picked at random.
+  function sortKids(roster, tiers, want) {
+    const cur = new Map(roster.map((s) => [s.id, tiers[s.id] || 'normal']));
+    const pool = [];
+    for (const k of TIER_ORDER) pool.push(...shuffle(roster.filter((s) => cur.get(s.id) === k)).slice(want[k]));
+    const moving = new Set(pool.map((s) => s.id));
+    shuffle(pool);
+    for (const k of TIER_ORDER) {
+      const have = roster.filter((s) => cur.get(s.id) === k && !moving.has(s.id)).length;
+      for (let i = have; i < want[k]; i++) {
+        const s = pool.pop();
+        cur.set(s.id, k);
+        moving.delete(s.id);
+      }
+    }
+    const out = {};
+    for (const [id, k] of cur) if (k !== 'normal') out[id] = k;
+    return out;
+  }
+
+  // Saves kinds that match the typed numbers. `fresh` re-picks every kid at
+  // random instead of keeping the kids who already fit.
+  function applyCounts(ctx, course, fresh) {
+    const roster = rosterOf(ctx.teacher, course);
+    const r = readCounts(S.ui.autoCounts || {}, roster.length);
+    if (r.error) {
+      toast(r.error, 'error');
+      return false;
+    }
+    const c = clone(course);
+    const auto = autoOf(c);
+    auto.tiers = sortKids(roster, fresh ? {} : auto.tiers, r.want);
+    c.auto = auto;
+    Store.put('courses', c.id, c);
+    S.ui.autoCounts = null;
+    return true;
+  }
+
+  const countsText = (n) => TIER_ORDER.map((k) => `${n[k]} ${tierLabel(k).toLowerCase()}`).join(', ');
+
   // How each kind of kid does on one assignment: 'good', 'normal' or 'bad'.
   const moodsOf = (a) => ({ terrible: 'normal', normal: 'normal', good: 'normal', perfect: 'normal', ...((a && a.moods) || {}) });
 
@@ -2235,6 +2313,24 @@
     const filled = autoFilled(course).length;
     const tierOf = (s) => auto.tiers[s.id] || 'normal';
     const count = (k) => roster.filter((s) => tierOf(s) === k).length;
+    const actual = tierCounts(roster, auto.tiers);
+    if (!S.ui.autoCounts || S.ui.autoCounts.courseId !== course.id) {
+      S.ui.autoCounts = { courseId: course.id };
+      for (const k of TIER_ORDER) S.ui.autoCounts[k] = String(actual[k]);
+    }
+    const draft = S.ui.autoCounts;
+    const typed = readCounts(draft, roster.length);
+    const matches = !typed.error && TIER_ORDER.every((k) => typed.want[k] === actual[k]);
+    let countLine;
+    if (typed.error) countLine = `<p class="count-line bad" role="alert">${esc(typed.error)}</p>`;
+    else {
+      countLine = `<p class="count-line">Total: ${typed.total} of ${plural(roster.length, 'kid')}.${typed.left ? ` The other ${typed.left} will be Normal.` : ''}${matches ? '' : ' <b>Press Pick kids at random, or just press Assign grades, to use these numbers.</b>'}</p>`;
+    }
+    const counts = roster.length
+      ? `<div class="auto-counts">${TIER_ORDER.map(
+          (k) => `<label class="field count-field" for="cnt-${k}"><span>${tierLabel(k)} kids</span><input id="cnt-${k}" type="number" min="0" max="${roster.length}" step="1" inputmode="numeric" data-ui="autoCounts.${k}" data-live value="${esc(draft[k])}"></label>`
+        ).join('')}<button type="button" class="btn" id="auto-pick" data-act="auto-pick">${ic('users')} Pick kids at random</button></div>${countLine}`
+      : '';
 
     const students = roster.length
       ? `<ul class="auto-list">${roster
@@ -2277,6 +2373,10 @@
       <section class="auto-sec">
         <div class="auto-sec-head"><h3>Students</h3><span class="muted small">${count('perfect')} perfect · ${count('good')} good · ${count('normal')} normal · ${count('terrible')} terrible</span></div>
         <p class="hint">Terrible students mostly get E's and D's. Normal students mostly get B's and C's. Good students mostly get A's and B's. Perfect students get close to 100.</p>
+        ${roster.length ? `<h4 class="auto-sub">How many of each kind</h4>
+        <p class="hint">Type how many of each kind of kid you want. Pick kids at random sorts the kids for you, and Assign grades uses these numbers too. You can still change any kid below.</p>
+        ${counts}
+        <h4 class="auto-sub">Each kid</h4>` : ''}
         ${students}
       </section>
       <section class="auto-sec">
@@ -2914,6 +3014,14 @@
       else auto.tiers[el.dataset.sid] = el.dataset.tier;
       c.auto = auto;
       Store.put('courses', c.id, c);
+      S.ui.autoCounts = null;
+    },
+    'auto-pick'() {
+      const ctx = me();
+      const course = Store.get('courses', S.route.courseId);
+      if (!ctx || !course || !applyCounts(ctx, course, true)) return;
+      const updated = Store.get('courses', course.id);
+      toast(`Picked at random: ${countsText(tierCounts(rosterOf(ctx.teacher, updated), autoOf(updated).tiers))}.`);
     },
     'item-mood'(el) {
       const c = clone(Store.get('courses', S.route.courseId));
@@ -2931,12 +3039,29 @@
     },
     'auto-assign'() {
       const ctx = me();
-      const course = Store.get('courses', S.route.courseId);
+      let course = Store.get('courses', S.route.courseId);
       if (!ctx || !course) return;
+      // Use the typed "how many" numbers first if the kids don't match them yet.
+      let sorted = false;
+      const draft = S.ui.autoCounts && S.ui.autoCounts.courseId === course.id ? S.ui.autoCounts : null;
+      if (draft) {
+        const roster = rosterOf(ctx.teacher, course);
+        const typed = readCounts(draft, roster.length);
+        if (typed.error) {
+          toast(typed.error, 'error');
+          return;
+        }
+        const actual = tierCounts(roster, autoOf(course).tiers);
+        if (TIER_ORDER.some((k) => typed.want[k] !== actual[k])) {
+          if (!applyCounts(ctx, course, false)) return;
+          course = Store.get('courses', course.id);
+          sorted = true;
+        }
+      }
       const auto = autoOf(course);
       const { slots, assignments } = autoEmpty(ctx, course);
       if (!slots.length) {
-        toast('Every student already has a grade on every assignment.');
+        toast(sorted ? 'Sorted the kids to match your numbers. Every student already has a grade on every assignment.' : 'Every student already has a grade on every assignment.');
         return;
       }
       const at = now();
@@ -2947,7 +3072,7 @@
         e[gkey(a.id, s.id)] = { s: score, t: 'g', b: 'a', at };
       }
       putEntries(course, e);
-      toast(`Assigned ${plural(slots.length, 'grade')} in ${plural(assignments, 'assignment')}.`);
+      toast(`${sorted ? 'Sorted the kids to match your numbers and assigned' : 'Assigned'} ${plural(slots.length, 'grade')} in ${plural(assignments, 'assignment')}.`);
     },
     'auto-clear'() {
       const course = Store.get('courses', S.route.courseId);
