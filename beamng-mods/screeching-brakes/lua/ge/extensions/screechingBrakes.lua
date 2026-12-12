@@ -7,6 +7,7 @@
 --   screechingBrakes.setDefaultSound("car")     -- sound for vehicles you have not picked one for
 --   screechingBrakes.toggleEnabled()
 --   screechingBrakes.testSound()
+--   screechingBrakes.airRelease()               -- the air brake "pssst"
 
 local M = {}
 
@@ -200,6 +201,15 @@ local function testSound(sound)
   veh:queueLuaCommand(string.format("local m = rawget(_G, %q); if m then m.previewSound(%q, 1.6) end", VE_NAME, choice))
 end
 
+-- The air brake "pssst" on the vehicle you are driving (key or app button). It plays
+-- whenever you ask for it, even with the screech turned off.
+local function airRelease()
+  local veh = playerVehicle()
+  if not veh then return end
+  veh:queueLuaCommand(ensureLoadedCmd())
+  veh:queueLuaCommand(string.format("local m = rawget(_G, %q); if m then m.playAirRelease(%.3f) end", VE_NAME, settings.volume))
+end
+
 -- Called by a vehicle once the screech script has loaded inside it.
 local function onVehicleReady(vehId)
   local veh = be:getObjectByID(vehId)
@@ -271,5 +281,6 @@ M.setVolume = setVolume
 M.setSensitivity = setSensitivity
 M.setAllVehicles = setAllVehicles
 M.testSound = testSound
+M.airRelease = airRelease
 
 return M

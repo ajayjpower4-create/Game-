@@ -1,9 +1,10 @@
 """Synthesizes the two looping brake sounds used by the Screeching Brakes mod.
 
-    python3 make_screech_sounds.py <output folder>
+    python3 make_screech_sounds.py <output folder> [sound names...]
 
-Writes car_screech.wav/.ogg and truck_screech.wav/.ogg. Every sound is made
-from scratch here, so the mod ships no copyrighted audio.
+Writes car_screech, truck_screech and air_release as .wav and .ogg (or only the
+named ones). Every sound is made from scratch here, so the mod ships no
+copyrighted audio.
 """
 import subprocess
 import sys
@@ -125,6 +126,32 @@ def truck_screech(rng):
     return finish(make_loop(sig), -11)
 
 
+def air_release(rng):
+    """The "pssst" of a school bus's air brakes letting go: a sharp burst of air
+    that hisses down and fades out. Plays once (not a loop)."""
+    n = int(1.9 * SR)
+    t = np.arange(n) / SR
+    white = rng.standard_normal(n)
+    # loud right away, a short hold while the valve is wide open, then the pressure falls off
+    env = np.clip(t / 0.012, 0, 1) * np.where(t < 0.2, 1.0, np.exp(-(t - 0.2) / 0.5))
+    env *= 1 - np.clip((t - 1.72) / 0.18, 0, 1)
+    # the valve chatters a little as it closes
+    env *= 1 + 0.18 * smooth_noise(rng, n, 28) * np.clip((t - 0.35) / 0.4, 0, 1)
+    high = band(white, 4200, 11000)
+    high /= np.abs(high).max()
+    mid = band(white, 1400, 4200)
+    mid /= np.abs(mid).max()
+    # the bright part dies away first, so the hiss sinks in pitch as the air runs out
+    hiss = high * np.exp(-t / 0.5) + 0.9 * mid * np.exp(-t / 1.1)
+    whistle = band(white, 2700, 3100, soft=0.05)
+    whistle /= np.abs(whistle).max()
+    pop = band(white, 120, 900) * np.exp(-t / 0.018) * np.clip(t / 0.002, 0, 1)
+    pop /= np.abs(pop).max()
+    sig = np.tanh(1.2 * ((hiss + 0.35 * whistle) * env + 0.6 * pop))
+    sig -= sig.mean()
+    return sig * (0.89 / np.abs(sig).max())
+
+
 def write_wav(path, x):
     data = (np.clip(x, -1, 1) * 32767).astype("<i2")
     with wave.open(str(path), "wb") as w:
@@ -137,7 +164,11 @@ def write_wav(path, x):
 def main():
     out_dir = Path(sys.argv[1])
     out_dir.mkdir(parents=True, exist_ok=True)
-    for name, make, seed in (("car_screech", car_screech, 7), ("truck_screech", truck_screech, 11)):
+    sounds = (("car_screech", car_screech, 7), ("truck_screech", truck_screech, 11), ("air_release", air_release, 13))
+    wanted = set(sys.argv[2:])
+    for name, make, seed in sounds:
+        if wanted and name not in wanted:
+            continue
         x = make(np.random.default_rng(seed))
         wav = out_dir / f"{name}.wav"
         write_wav(wav, x)

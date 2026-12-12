@@ -1,7 +1,8 @@
 SCREECHING BRAKES for BeamNG.drive
 ==================================
 Adds a car tire screech and a truck air-brake screech that you can put on
-ANY vehicle: stock cars, trucks and modded vehicles.
+ANY vehicle: stock cars, trucks and modded vehicles. Plus the school bus
+air brake "Pssst" whenever you press a key or a button.
 
 INSTALL
 -------
@@ -23,17 +24,20 @@ Option 1: the in-game app (easiest)
   - Volume, and "Starts at" = how hard you need to press the brake.
   - "AI and traffic vehicles screech too" lets the other cars on the road screech.
   - "Test car" / "Test truck" play the sound once.
+  - "Pssst! (air brakes)" plays the school bus air brake hiss.
 
 Option 2: keyboard keys
   Options > Controls > Bindings, search for "Screeching", and set keys for:
     Screeching Brakes: On / Off
     Screeching Brakes: Car / Truck / Off   (switches the vehicle you drive)
     Screeching Brakes: Test sound
+    Screeching Brakes: Air brake Pssst     (the school bus "pssst")
 
 Option 3: the console (~ key)
   screechingBrakes.setVehicleSound("truck")    -- "car", "truck", "auto", "off" or "default"
   screechingBrakes.setDefaultSound("car")
   screechingBrakes.toggleEnabled()
+  screechingBrakes.airRelease()                -- the air brake "pssst"
 
 Settings are saved in your user folder: settings/screechingBrakes.json
 
@@ -42,6 +46,9 @@ HOW IT SOUNDS
 Car:   tires screech when you brake hard. Louder the harder you brake and
        the faster you go.
 Truck: high air-brake squeal that keeps going until you stop.
+Pssst: the air brakes letting go, like a school bus pulling away or turning.
+       Plays on whatever you're driving, each time a little different. It
+       works even when the screech is turned off, and follows the Volume slider.
 
 UNINSTALL
 ---------

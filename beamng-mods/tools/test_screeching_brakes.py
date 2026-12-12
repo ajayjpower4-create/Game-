@@ -297,6 +297,7 @@ def main():
         'if screechingBrakes then screechingBrakes.setSensitivity(0.35) end',
         'if screechingBrakes then screechingBrakes.setAllVehicles(false) end',
         'if screechingBrakes then screechingBrakes.testSound("truck") end',
+        'if screechingBrakes then screechingBrakes.airRelease() end',
     ]
     actions = json.loads((MOD / "lua/ge/extensions/core/input/actions/screechingBrakes.json").read_text())
     ok = True
@@ -311,6 +312,62 @@ def main():
     game.ge_call("toggleEnabled")  # the keybinding list above toggled it off; turn it back on
     game.ge_call("setVolume", 0.8)
     run(game, light, 2.0)
+
+    # The air brake "pssst" (key or app button)
+    def air_of(veh):
+        return [(sid, snd) for sid, snd in veh.sounds.items() if "air_release" in snd["file"]]
+
+    def air_plays(veh):
+        ids = {sid for sid, _ in air_of(veh)}
+        return [e for e in veh.events if e[0] == "play" and e[1] in ids]
+
+    light.events.clear()
+    game.ge_call("airRelease")
+    run(game, light, 0.3)
+    air = air_of(light)
+    check("the Pssst sound is loaded as a play-once (not looping) sound", len(air) == 1 and air[0][1]["desc"] == "AudioDefault3D", air)
+    check("pressing the key plays the Pssst once", len(air_plays(light)) == 1, light.events)
+    snd = air[0][1]
+    check("Pssst follows the volume setting", abs(snd["vol"] - 0.8) < 1e-6, snd)
+    pitches = {round(snd["pitch"], 4)}
+    for _ in range(5):
+        game.ge_call("airRelease")
+        run(game, light, 0.05)
+        pitches.add(round(air_of(light)[0][1]["pitch"], 4))
+    check("each Pssst is a little higher or lower, never identical", len(pitches) >= 4 and all(0.93 < x < 1.07 for x in pitches), sorted(pitches))
+    sid = air[0][0]
+    tail = [e for e in light.events if e[1] == sid][-2:]
+    check("pressing again restarts it from the start", tail == [("stop", sid), ("play", sid)], tail)
+    check("the Pssst doesn't stop the brake screech system", light.module is not None and light.loaded == ["screechingBrakesVE"])
+
+    game.ge_call("toggleEnabled")  # screech off
+    game.ge_call("setVehicleSound", "off")
+    run(game, light, 0.2)
+    light.events.clear()
+    game.ge_call("airRelease")
+    run(game, light, 0.3)
+    check("the Pssst still works with the screech turned off", len(air_plays(light)) == 1, light.events)
+    game.ge_call("toggleEnabled")
+    game.ge_call("setVehicleSound", "default")
+    run(game, light, 0.5)
+
+    # A school bus spawned while the screech is off: nothing is loaded in it yet
+    game.ge_call("toggleEnabled")
+    bus = game.spawn(9, "schoolbus", mass_per_node=60, nodes=200, player=True)
+    run(game, bus, 0.3)
+    check("with the screech off, nothing is loaded into a new vehicle", bus.loaded == [], bus.loaded)
+    game.ge_call("airRelease")
+    run(game, bus, 0.03)
+    early = len(air_plays(bus))
+    run(game, bus, 0.3)
+    check("the very first Pssst waits a moment for the sound to load, then plays", early == 0 and len(air_plays(bus)) == 1, bus.events)
+    game.ge_call("airRelease")
+    run(game, bus, 0.03)
+    check("after that, Pssst plays the instant you press", len(air_plays(bus)) == 2, bus.events)
+    game.ge_call("toggleEnabled")
+    game.player = 3
+    game.ge_call("onVehicleSwitched", 9, 3)
+    run(game, light, 0.3)
 
     # Settings survive a restart
     game2 = Game()

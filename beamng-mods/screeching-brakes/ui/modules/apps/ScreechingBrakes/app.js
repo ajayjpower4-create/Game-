@@ -34,6 +34,7 @@ angular.module('beamng.apps')
       scope.sensitivityChanged = function () { lua('setSensitivity(' + (parseFloat(scope.ui.sensitivity) / 100) + ')'); };
       scope.allChanged = function () { lua('setAllVehicles(' + (scope.ui.allVehicles ? 'true' : 'false') + ')'); };
       scope.test = function (id) { lua('testSound(' + str(id) + ')'); };
+      scope.air = function () { lua('airRelease()'); };
 
       scope.$on('ScreechingBrakesState', function (event, data) {
         scope.$evalAsync(function () {

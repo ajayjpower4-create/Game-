@@ -22,5 +22,13 @@
         "onDown": "if screechingBrakes then screechingBrakes.testSound() end",
         "title": "Screeching Brakes: Test sound",
         "desc": "Play the screech once on the vehicle you are driving"
+    },
+    "screechingBrakes_air": {
+        "cat": "gameplay",
+        "order": 903,
+        "ctx": "tlua",
+        "onDown": "if screechingBrakes then screechingBrakes.airRelease() end",
+        "title": "Screeching Brakes: Air brake Pssst",
+        "desc": "Play the school bus air brake pssst on the vehicle you are driving"
     }
 }

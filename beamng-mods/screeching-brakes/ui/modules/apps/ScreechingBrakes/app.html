@@ -24,6 +24,9 @@
     .sbk-test button { flex: 1; padding: 6px 0; border: 1px solid #ff6a00; border-radius: 4px; background: transparent;
       color: #ffb37a; cursor: pointer; font-weight: 600; }
     .sbk-off { opacity: 0.5; }
+    .sbk-air { width: 100%; margin-top: 10px; padding: 9px 0; border: 0; border-radius: 4px; background: #ff6a00; color: #fff;
+      cursor: pointer; font-weight: 700; font-size: 14px; letter-spacing: 0.3px; }
+    .sbk-air:active { background: #d95a00; }
   </style>
 
   <div class="sbk-head">
@@ -68,4 +71,7 @@
       <button ng-click="test('truck')">Test truck</button>
     </div>
   </div>
+
+  <button class="sbk-air" ng-click="air()">Pssst! (air brakes)</button>
+  <div class="sbk-hint">Set a key for it: Options &gt; Controls, search "Pssst".</div>
 </div>
